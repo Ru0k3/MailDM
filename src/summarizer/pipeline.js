@@ -1,5 +1,6 @@
 import { decryptSecret } from '../security/index.js';
 import { makeGmailAdapter } from '../gmail/service.js';
+import { makeGithubAdapter } from '../github/service.js';
 import { makeSummarizer } from './index.js';
 import { buildUnreadWeekQuery } from '../gmail/query.js';
 
@@ -12,13 +13,15 @@ function isAuthFailure(error) {
   return text.includes('401') || text.includes('unauthorized') || text.includes('invalid_grant') || text.includes('refresh token');
 }
 
-export async function runSummaryForUser({ discordUserId, store, env = process.env, fetchImpl = fetch, gmailAdapterFactory = makeGmailAdapter, summarizerFactory = makeSummarizer, autoRecord = false }) {
+export async function runSummaryForUser({ discordUserId, store, env = process.env, fetchImpl = fetch, gmailAdapterFactory = makeGmailAdapter, githubAdapterFactory = makeGithubAdapter, summarizerFactory = makeSummarizer, autoRecord = false }) {
   const accounts = await store.listGmailAccounts(discordUserId);
-  if (!accounts.length) throw new PipelineError('NO_ACCOUNT', 'No Gmail account is connected.');
+  const githubAccounts = store.listGithubAccounts ? await store.listGithubAccounts(discordUserId) : [];
+  if (!accounts.length && !githubAccounts.length) throw new PipelineError('NO_ACCOUNT', 'No connected accounts found. Use `/connect` for Gmail or `/connect-github` for GitHub.');
   const settings = await store.getSettings(discordUserId);
   const emails = [];
   const authFailures = [];
   const accountItemsToRecord = [];
+  const githubItemsToRecord = [];
 
   for (const account of accounts) {
     if (account.reauthRequired) { authFailures.push(account); continue; }
@@ -48,25 +51,53 @@ export async function runSummaryForUser({ discordUserId, store, env = process.en
     }
   }
 
+  for (const account of githubAccounts) {
+    if (account.reauthRequired) { authFailures.push(account); continue; }
+    try {
+      const fetched = await githubAdapterFactory({ account, env, fetchImpl }).listRecentNotifications({ timezone: settings.timezone ?? 'UTC' });
+      const processedSet = store.getProcessedGithubExternalIds ? await store.getProcessedGithubExternalIds(account.id) : new Set();
+      const newNotifications = fetched.filter((notification) => notification.id && !processedSet.has(notification.id));
+      console.log('Summary GitHub account diagnostic', { discordUserId, accountId: account.id, username: account.username, rawCount: fetched.length, processedCount: processedSet.size, newCount: newNotifications.length });
+      emails.push(...newNotifications);
+      if (newNotifications.length) githubItemsToRecord.push({ accountId: account.id, externalIds: newNotifications.map((notification) => notification.id) });
+    } catch (error) {
+      if (isAuthFailure(error) || error.status === 401 || error.status === 403) {
+        if (store.markGithubAccountReauthRequired) await store.markGithubAccountReauthRequired(discordUserId, account.username);
+        authFailures.push(account);
+      } else throw new PipelineError('GITHUB_FAILURE', `Could not fetch GitHub notifications for ${account.username}.`, error);
+    }
+  }
+
   const recordProcessedItems = async () => {
     if (store.recordProcessedItems) {
       for (const item of accountItemsToRecord) {
         await store.recordProcessedItems(item.accountId, item.externalIds);
       }
     }
+    if (store.recordProcessedGithubItems) {
+      for (const item of githubItemsToRecord) await store.recordProcessedGithubItems(item.accountId, item.externalIds);
+    }
   };
 
   console.log('Summary final diagnostic', {
     discordUserId,
-    accountCount: accounts.length,
+    accountCount: accounts.length + githubAccounts.length,
     finalMessageCount: emails.length,
     finalCountPassedToSummarizer: emails.length
   });
 
-  if (authFailures.length && !emails.length) throw new PipelineError('REAUTH_REQUIRED', 'Gmail authorization needs to be renewed.');
+  if (authFailures.length && !emails.length) {
+    const message = accounts.length && !githubAccounts.length ? 'Gmail authorization needs to be renewed.' : 'Authorization needs to be renewed.';
+    throw new PipelineError('REAUTH_REQUIRED', message);
+  }
   if (!emails.length) {
     if (autoRecord) await recordProcessedItems();
-    return { summary: 'You have no new unread emails since your last summary.', authFailures, newEmailCount: 0, recordProcessedItems };
+    const summary = !accounts.length && githubAccounts.length
+      ? 'You have no new unread notifications since your last summary.'
+      : accounts.length && githubAccounts.length
+      ? 'You have no new unread emails or notifications since your last summary.'
+      : 'You have no new unread emails since your last summary.';
+    return { summary, authFailures, newEmailCount: 0, recordProcessedItems };
   }
 
   const activeCredential = store.getActiveAiCredential ? await store.getActiveAiCredential(discordUserId) : null;

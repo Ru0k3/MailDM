@@ -6,8 +6,10 @@ import { splitDiscordContent } from './delivery.js';
 export const COMMANDS = [
   { name: 'sample', description: 'See a sample email summary' },
   { name: 'connect', description: 'Connect a Gmail account' },
-  { name: 'accounts', description: 'List connected Gmail accounts' },
+  { name: 'connect-github', description: 'Connect a GitHub account' },
+  { name: 'accounts', description: 'List connected accounts' },
   { name: 'disconnect', description: 'Disconnect and purge a Gmail account', options: [{ name: 'email', description: 'Email address of the account to disconnect', type: 3, required: false }] },
+  { name: 'disconnect-github', description: 'Disconnect and purge a GitHub account', options: [{ name: 'username', description: 'GitHub username of the account to disconnect', type: 3, required: false }] },
   { name: 'settings', description: 'Show your MailDM settings' },
   { name: 'set-time', description: 'Set daily summary time', options: [{ name: 'time', description: 'Time in 24-hour HH:MM format, e.g. 09:00', type: 3, required: true }, { name: 'timezone', description: 'IANA timezone, e.g. America/New_York', type: 3, required: false }] },
   { name: 'set-ai-provider', description: 'Set the legacy default AI provider', options: [{ name: 'provider', description: 'AI provider to use', type: 3, required: true, choices: [{ name: 'OpenAI', value: 'openai' }, { name: 'Anthropic', value: 'anthropic' }] }] },
@@ -74,12 +76,16 @@ export async function handleInteraction(interaction, deps) {
 
   if (name === 'sample') return reply('**Sample summary**\nKey points: Your weekly planning meeting is Thursday at 10:00.\nAction items: Review the attached agenda before Wednesday.\nRisks: None detected.');
   if (name === 'connect' || name === 'reauthorize') return reply(`Authorize Gmail here: ${deps.env.APP_BASE_URL}/auth/google/start?discord_user_id=${encodeURIComponent(discordUserId)}`);
+  if (name === 'connect-github') return reply(`Authorize GitHub here: ${deps.env.APP_BASE_URL}/auth/github/start?discord_user_id=${encodeURIComponent(discordUserId)}`);
   if (name === 'accounts') {
-    const accounts = await deps.store.listGmailAccounts(discordUserId);
-    return reply(accounts.length ? accounts.map((account) => `• ${account.email}`).join('\n') : 'No Gmail accounts connected. Use `/connect`.');
+    const gmailAccounts = await deps.store.listGmailAccounts(discordUserId);
+    const githubAccounts = deps.store.listGithubAccounts ? await deps.store.listGithubAccounts(discordUserId) : [];
+    const lines = [...gmailAccounts.map((account) => `• [Gmail] ${account.email}`), ...githubAccounts.map((account) => `• [GitHub] ${account.username}`)];
+    return reply(lines.length ? lines.join('\n') : 'No accounts connected. Use `/connect` for Gmail or `/connect-github` for GitHub.');
   }
   if (name === 'disconnect') { await deps.store.disconnectAndPurge(discordUserId, option(interaction, 'email')); return reply('Disconnected the requested Gmail account and purged only its stored Gmail data. Your settings, history, and feedback are unchanged.'); }
-  if (name === 'delete-my-data') { await deps.store.deleteAllUserData(discordUserId); return reply('Deleted all MailDM data for this Discord user, including Gmail tokens, AI credentials, settings, feedback, and summary history.'); }
+  if (name === 'disconnect-github') { if (deps.store.disconnectGithubAccount) await deps.store.disconnectGithubAccount(discordUserId, option(interaction, 'username')); return reply('Disconnected the requested GitHub account and purged only its stored GitHub data. Your settings, history, and feedback are unchanged.'); }
+  if (name === 'delete-my-data') { await deps.store.deleteAllUserData(discordUserId); return reply('Deleted all MailDM data for this Discord user, including Gmail and GitHub tokens, AI credentials, settings, feedback, and summary history.'); }
   if (name === 'settings') {
     const settings = await deps.store.getSettings(discordUserId);
     const credentials = deps.store.listAiCredentials ? await deps.store.listAiCredentials(discordUserId) : [];
@@ -122,9 +128,11 @@ export async function handleInteraction(interaction, deps) {
   }
   if (name === 'remove-api-key') { const selected = String(option(interaction, 'credential')); const choice = await deps.store.consumeCredentialChoice(discordUserId, selected); if (!choice) return reply('That credential selection expired. Run `/models` again.'); const result = await deps.store.removeAiCredential(discordUserId, choice.credentialId); if (!result.removed) return reply('Credential not found. Run `/models` to refresh the list.'); return reply(result.wasActive ? 'Credential removed. Your active model was cleared; run `/models` to choose a new model.' : 'Credential removed. Gmail, settings, schedule, history, and feedback were not changed.'); }
   if (name === 'summary-now') {
-    const accounts = await deps.store.listGmailAccounts(discordUserId); if (!accounts.length) return reply('No Gmail account connected. Use `/connect` first.');
+    const gmailAccounts = await deps.store.listGmailAccounts(discordUserId);
+    const githubAccounts = deps.store.listGithubAccounts ? await deps.store.listGithubAccounts(discordUserId) : [];
+    if (!gmailAccounts.length && !githubAccounts.length) return reply('No accounts connected. Use `/connect` for Gmail or `/connect-github` for GitHub.');
     try {
-      const result = await runSummaryForUser({ discordUserId, store: deps.store, env: deps.env, fetchImpl: deps.fetchImpl, gmailAdapterFactory: deps.gmailAdapterFactory, summarizerFactory: deps.summarizerFactory, autoRecord: false });
+      const result = await runSummaryForUser({ discordUserId, store: deps.store, env: deps.env, fetchImpl: deps.fetchImpl, gmailAdapterFactory: deps.gmailAdapterFactory, githubAdapterFactory: deps.githubAdapterFactory, summarizerFactory: deps.summarizerFactory, autoRecord: false });
       const chunks = splitDiscordContent(result.summary);
       const response = reply(chunks[0], chunks.length === 1 ? { components: feedbackComponents } : {});
       if (chunks.length > 1) {

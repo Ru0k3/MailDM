@@ -77,6 +77,26 @@ CREATE TABLE IF NOT EXISTS processed_source_items (
   first_processed_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
   UNIQUE(gmail_account_id, external_id)
 );
+CREATE TABLE IF NOT EXISTS github_accounts (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  github_id TEXT NOT NULL,
+  username TEXT NOT NULL,
+  access_token TEXT NOT NULL,
+  refresh_token TEXT,
+  expiry_date INTEGER,
+  scopes TEXT NOT NULL,
+  reauth_required INTEGER NOT NULL DEFAULT 0,
+  created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  UNIQUE(user_id, username)
+);
+CREATE TABLE IF NOT EXISTS processed_github_items (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  github_account_id INTEGER NOT NULL REFERENCES github_accounts(id) ON DELETE CASCADE,
+  external_id TEXT NOT NULL,
+  first_processed_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  UNIQUE(github_account_id, external_id)
+);
 `;
 
 export function openDatabase(filename = process.env.DATABASE_PATH ?? ':memory:') {
@@ -121,6 +141,30 @@ export function makeStore(db) {
       if (!user) return [];
       return db.prepare('SELECT id, email, google_sub AS googleSub, access_token AS accessToken, refresh_token AS refreshToken, expiry_date AS expiryDate, scopes, reauth_required AS reauthRequired FROM gmail_accounts WHERE user_id = ? ORDER BY email').all(user.id);
     },
+    saveGithubAccount(discordUserId, account) {
+      const id = this.getOrCreateUser(discordUserId);
+      db.prepare(`INSERT INTO github_accounts (user_id, github_id, username, access_token, refresh_token, expiry_date, scopes, reauth_required)
+        VALUES (?, ?, ?, ?, ?, ?, ?, 0)
+        ON CONFLICT(user_id, username) DO UPDATE SET github_id=excluded.github_id, access_token=excluded.access_token,
+        refresh_token=COALESCE(excluded.refresh_token, github_accounts.refresh_token), expiry_date=excluded.expiry_date,
+        scopes=excluded.scopes, reauth_required=0`)
+        .run(id, account.githubId, account.username, account.accessToken, account.refreshToken ?? null, account.expiryDate ?? null, JSON.stringify(account.scopes ?? []));
+    },
+    listGithubAccounts(discordUserId) {
+      const user = this.getUser(discordUserId);
+      if (!user) return [];
+      return db.prepare('SELECT id, username, github_id AS githubId, access_token AS accessToken, refresh_token AS refreshToken, expiry_date AS expiryDate, scopes, reauth_required AS reauthRequired FROM github_accounts WHERE user_id = ? ORDER BY username').all(user.id);
+    },
+    markGithubAccountReauthRequired(discordUserId, username) {
+      const user = this.getUser(discordUserId);
+      if (user) db.prepare('UPDATE github_accounts SET reauth_required=1 WHERE user_id=? AND username=?').run(user.id, username);
+    },
+    disconnectGithubAccount(discordUserId, username) {
+      const user = this.getUser(discordUserId);
+      if (!user) return;
+      if (username) db.prepare('DELETE FROM github_accounts WHERE user_id=? AND username=?').run(user.id, username);
+      else db.prepare('DELETE FROM github_accounts WHERE user_id=?').run(user.id);
+    },
     getSettings(discordUserId) {
       const id = this.getOrCreateUser(discordUserId);
       return db.prepare('SELECT summary_time AS summaryTime, timezone, ai_provider AS aiProvider, ai_model AS aiModel, ai_api_key AS aiApiKey, active_ai_credential_id AS activeAiCredentialId FROM settings WHERE user_id = ?').get(id);
@@ -155,7 +199,8 @@ export function makeStore(db) {
     listScheduledRecipients() {
       return db.prepare(`SELECT u.discord_user_id AS discordUserId, s.summary_time AS summaryTime, s.timezone
         FROM users u JOIN settings s ON s.user_id=u.id
-        WHERE EXISTS (SELECT 1 FROM gmail_accounts a WHERE a.user_id=u.id)`).all();
+        WHERE EXISTS (SELECT 1 FROM gmail_accounts a WHERE a.user_id=u.id)
+           OR EXISTS (SELECT 1 FROM github_accounts g WHERE g.user_id=u.id)`).all();
     },
     claimScheduledSummary(discordUserId, localDate) {
       const id = this.getOrCreateUser(discordUserId);
@@ -209,6 +254,17 @@ export function makeStore(db) {
       const tx = db.transaction((ids) => {
         for (const id of ids) insert.run(gmailAccountId, id);
       });
+      tx(externalIds);
+    },
+    getProcessedGithubExternalIds(githubAccountId) {
+      if (!githubAccountId) return new Set();
+      const rows = db.prepare('SELECT external_id AS externalId FROM processed_github_items WHERE github_account_id=?').all(githubAccountId);
+      return new Set(rows.map((row) => row.externalId));
+    },
+    recordProcessedGithubItems(githubAccountId, externalIds) {
+      if (!githubAccountId || !externalIds || !externalIds.length) return;
+      const insert = db.prepare('INSERT OR IGNORE INTO processed_github_items (github_account_id, external_id) VALUES (?, ?)');
+      const tx = db.transaction((ids) => { for (const id of ids) insert.run(githubAccountId, id); });
       tx(externalIds);
     },
     getProcessedItemsDiagnostic() {

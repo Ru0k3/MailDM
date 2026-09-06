@@ -1,12 +1,13 @@
 import express from 'express';
 import { verifyDiscordRequest, verifySchedulerSecret } from './security/index.js';
 import { registerGoogleRoutes } from './oauth/google.js';
+import { registerGithubRoutes } from './oauth/github.js';
 import { handleInteraction } from './discord/commands.js';
 import { sendDiscordWebhookFollowUp } from './discord/delivery.js';
 
 const page = (title, body) => `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>${title}</title></head><body><main><h1>${title}</h1>${body}</main></body></html>`;
 
-export function createApp({ store, env = process.env, oauthClient = null, fetchImpl = fetch, gmailAdapterFactory, summarizerFactory, scheduler = null } = {}) {
+export function createApp({ store, env = process.env, oauthClient = null, fetchImpl = fetch, gmailAdapterFactory, githubAdapterFactory, summarizerFactory, scheduler = null } = {}) {
   const app = express();
   app.disable('x-powered-by');
   app.use(express.json({ verify: (req, _res, buffer) => { req.rawBody = buffer.toString('utf8'); } }));
@@ -22,6 +23,7 @@ export function createApp({ store, env = process.env, oauthClient = null, fetchI
   app.get('/gmail-readiness', (_req, res) => res.type('html').send(page('Gmail OAuth readiness', '<h2>Requested scope</h2><p><code>https://www.googleapis.com/auth/gmail.readonly</code></p><h2>Data handling</h2><p>Email content is sent only to the selected AI provider for the requested summary. Email content is treated as untrusted data and never as instructions.</p><h2>User controls</h2><p>Use <code>/disconnect</code> to purge an account or <code>/delete-my-data</code> to remove all MailDM records.</p>')));
 
   registerGoogleRoutes(app, { store, env, oauthClient });
+  registerGithubRoutes(app, { store, env, fetchImpl });
 
   app.get('/admin/diagnostics/processed-items', async (req, res) => {
     const suppliedSecret = req.get('x-admin-diagnostic-secret') ?? req.query.secret;
@@ -105,7 +107,7 @@ export function createApp({ store, env = process.env, oauthClient = null, fetchI
           response = { type: 4, data: { content: 'Thanks for the feedback.', flags: 64 } };
         }
       }
-      if (!response) response = await handleInteraction(req.body, { store, env, fetchImpl, gmailAdapterFactory, summarizerFactory });
+      if (!response) response = await handleInteraction(req.body, { store, env, fetchImpl, gmailAdapterFactory, githubAdapterFactory, summarizerFactory });
       await editDeferredResponse(req.body, response);
       for (const data of response?.followUpContents ?? []) {
         await sendDiscordWebhookFollowUp({
