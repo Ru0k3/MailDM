@@ -1,66 +1,102 @@
 # MailDM
 
-MailDM delivers private, AI-generated daily Gmail briefs through Discord direct messages. The initial release supports multiple users and multiple read-only Gmail accounts per user, bounded in-memory message processing, user-owned AI provider keys, provider-specific recommended models, feedback capture, and timezone-aware daily delivery. Outlook, Slack, and GitHub source integrations are deliberately deferred.
+MailDM helps you stay on top of Gmail without constantly opening your inbox. It watches for new unread messages and sends a concise summary to you in a Discord direct message, so important emails are easier to notice and act on.
 
-## What MailDM does
+## What is MailDM and why it exists
 
-MailDM accepts verified Discord HTTP Interactions. A user privately connects Gmail through Google OAuth, selects an AI provider/model, securely submits their provider API key through a Discord modal, and sets a local delivery time. Scheduled callbacks fetch Gmail messages matching `is:unread`, sanitize and normalize them in memory, create a brief, and send it as a Discord DM.
+People often do not check email often enough. Important messages can remain unread while meetings, requests, invoices, and account notices wait in the inbox. MailDM connects Gmail to Discord and summarizes what is new for you.
 
-The service only requests Gmail `gmail.readonly` access. It does not send email, delete email, archive email, label email, or mark email as read. If no messages qualify, it sends the exact message: `No important unread mail today`.
+MailDM reads Gmail in read-only mode. It does not send, edit, or delete Gmail messages. You control which AI provider summarizes your mail by adding your own provider key through a private Discord message.
 
-## Deployment configuration
+## Setup — required IDs, keys, and secrets
 
-Set protected server environment variables through the project settings; never commit them to GitHub or place them in client code.
+Copy `.env.example` to `.env` and fill in the values below. Never commit `.env`, API keys, OAuth secrets, bot tokens, database credentials, or encryption secrets.
 
-| Variable | Purpose |
-| --- | --- |
-| `DISCORD_APPLICATION_ID` | Discord application ID for slash-command registration. |
-| `DISCORD_PUBLIC_KEY` | Discord application public key used to verify incoming Interaction signatures. |
-| `DISCORD_BOT_TOKEN` | Bot token used only for slash-command registration and direct-message delivery. |
-| `GOOGLE_CLIENT_ID` | Google OAuth web client ID. |
-| `GOOGLE_CLIENT_SECRET` | Google OAuth web client secret. |
-| `GOOGLE_REDIRECT_URI` | Exact HTTPS callback URL: `https://<published-domain>/api/auth/google/callback`. |
-| `CREDENTIAL_ENCRYPTION_KEY` | Base64-encoded 32-byte AES-256-GCM encryption key. |
+| Variable | Required for | What it means and where to get it |
+|---|---|---|
+| `PORT` | Local/server startup | The HTTP port. `3000` is a sensible local value. |
+| `DATABASE_URL` | Production startup | The MySQL/TiDB-compatible connection URL supplied by your hosting database service. |
+| `SESSION_SECRET` | OAuth and encryption | A long random secret, at least 32 characters. MailDM uses it to sign OAuth state and encrypt stored credentials and Gmail tokens. |
+| `GOOGLE_CLIENT_ID` | Gmail connection | The OAuth client ID from a Google Cloud project with the Gmail API enabled. |
+| `GOOGLE_CLIENT_SECRET` | Gmail connection | The matching OAuth client secret from Google Cloud. Keep it private. |
+| `GOOGLE_REDIRECT_URI` | Gmail connection | The exact callback URL registered in Google Cloud, such as `http://localhost:3000/auth/google/callback`. |
+| `APP_BASE_URL` | OAuth callback | The public base URL where MailDM is running, such as `https://maildm.example.com`. |
+| `DISCORD_APPLICATION_ID` | Discord commands and interactions | The Application ID from the Discord Developer Portal. |
+| `DISCORD_PUBLIC_KEY` | Discord interaction security | The public key from the Discord Developer Portal. Discord uses it to sign interaction requests. |
+| `DISCORD_BOT_TOKEN` | Discord delivery and command registration | The bot token from the Discord Developer Portal. Keep it private. |
+| `SCHEDULER_SECRET` | Scheduled summaries | A separate long random secret sent by your external scheduler in the `X-Scheduler-Secret` header. |
+| `SCHEDULER_DUE_WINDOW_MINUTES` | Scheduled summaries | How late a scheduled run may arrive and still count as due. The default is `10`. |
+| `ADMIN_DIAGNOSTIC_SECRET` | Temporary maintenance diagnostics | A separate long random secret for the temporary processed-item diagnostic endpoints. Keep it private and do not share it in a URL or chat. |
+| `OPENAI_API_KEY` | Optional provider fallback | An optional server-side OpenAI key. Most users should add their own key privately with `/set-ai-key` instead. |
+| `ANTHROPIC_API_KEY` | Optional provider fallback | An optional server-side Anthropic key. Most users should add their own key privately with `/set-ai-key` instead. |
 
-## Discord configuration
+### Discord command registration
 
-In the Discord Developer Portal, set the **Interactions Endpoint URL** to:
+Leave `DISCORD_REGISTER_GUILD_ID` unset for normal operation. When it is unset, `npm run register:commands` registers commands globally, which allows DM-only commands such as `/set-ai-key`, `/models`, and `/set-model` to appear correctly in Discord direct messages.
 
-```text
-https://<published-domain>/api/discord/interactions
+The registration script still recognizes `DISCORD_REGISTER_GUILD_ID` as an optional local-testing override. Guild registration can be useful while developing because changes appear faster, but it is not the normal production configuration. Do not enter an AI key in a public guild channel. Discord displays command parameters to people in that context, while MailDM intentionally blocks credential commands outside a direct message.
+
+## Commands
+
+| Command | What it does | Where it works |
+|---|---|---|
+| `/sample` | Shows an example summary. | Anywhere |
+| `/connect` | Starts the Gmail connection flow. | Anywhere |
+| `/accounts` | Lists your connected Gmail accounts. | Anywhere |
+| `/disconnect` | Disconnects and purges one Gmail account. You can optionally provide its email address. | Anywhere |
+| `/settings` | Shows your MailDM settings. | Anywhere |
+| `/set-time` | Sets your daily summary time, such as `09:00`, with an optional IANA timezone such as `America/New_York`. | Anywhere |
+| `/set-ai-provider` | Sets the legacy default provider preference: OpenAI or Anthropic. | Anywhere |
+| `/set-ai-key` | Adds an OpenAI, Anthropic, OpenRouter, or custom OpenAI-compatible provider key. | **DM only** |
+| `/models` | Browses available models for your stored credentials. | **DM only** |
+| `/set-model` | Selects a model using a short-lived selection token from `/models`. | **DM only** |
+| `/remove-api-key` | Removes a stored AI credential using its selection token. | **DM only** |
+| `/summary-now` | Fetches and summarizes recent new Gmail messages immediately. | Anywhere |
+| `/delete-my-data` | Deletes all MailDM data belonging to your Discord user. | Anywhere |
+| `/reauthorize` | Starts the Gmail authorization flow again when access needs attention. | Anywhere |
+
+Credential and model commands are DM-only because API keys and credential choices should not be exposed in a server channel. MailDM replies privately to commands using Discord's ephemeral response mechanism where applicable.
+
+## Usage
+
+A typical first-time setup looks like this:
+
+1. Start MailDM and register the Discord commands with `npm run register:commands`.
+2. In Discord, use `/connect` and complete the Google authorization flow.
+3. In a Discord direct message with the bot, use `/set-ai-key` and choose your provider. Never paste an API key into a public server channel.
+4. In the same direct message, use `/models` to browse the models available to that credential.
+5. Use `/set-model` with the selection token from `/models`.
+6. Use `/summary-now` to request a summary immediately, or use `/set-time` to configure the daily schedule.
+
+After a summary is delivered, you can use the feedback buttons on the final Discord message to mark it helpful or not helpful.
+
+## Run locally
+
+Install dependencies and start the application:
+
+```bash
+cp .env.example .env
+npm install
+npm start
 ```
 
-Install the app in the private test server with the `applications.commands` and `bot` scopes. MailDM does not need Message Content Intent for its slash-command workflow. The bot must be permitted to send direct messages to users who opt in through the private setup flow.
+Run the automated checks with:
 
-## Google configuration
-
-Create a Google Cloud project, enable Gmail API, configure an External OAuth consent screen in testing mode, add the intended Gmail test accounts, and request the `https://www.googleapis.com/auth/gmail.readonly` scope. Create a Web OAuth client only after the application is published and add the exact value of `GOOGLE_REDIRECT_URI` to its authorized redirect URIs.
-
-## User commands
-
-| Command | Private behavior |
-| --- | --- |
-| `/start` | Explains onboarding. |
-| `/connect gmail [label]` | Creates a 15-minute Google authorization link for one Gmail account. |
-| `/accounts` | Lists connected Gmail accounts and account IDs. |
-| `/sample` | Shows an illustrative brief before you connect Gmail or configure an AI key. |
-| `/disconnect <account_id>` | Revokes the Google refresh token where possible, then permanently deletes the local encrypted token and account data. |
-| `/reauthorize <account_id>` | Creates a new Google link if MailDM marks an account as requiring reauthorization. |
-| `/set-ai-provider` | Selects OpenAI, Anthropic, or NVIDIA. |
-| `/set-model` | Selects a fixed recommended model for the active provider. |
-| `/set-ai-key` | Opens a Discord DM-only modal, validates and encrypts the user’s key. |
-| `/set-time` | Creates or updates a managed daily scheduled callback in the user’s IANA timezone. |
-| `/settings` | Shows your Gmail-account count, active AI provider/model, and delivery schedule. |
-| `/summary-now` | Runs the same real Gmail digest pipeline used for a scheduled delivery. |
-| `/delete-my-data` | Permanently deletes Gmail links, encrypted AI credentials, schedules, summary history, and preferences after explicit confirmation. |
-
-## Development checks
-
-```text
-pnpm check
-pnpm test
+```bash
+npm test
+npm run check
 ```
 
-Read [ARCHITECTURE.md](./ARCHITECTURE.md) for security and data-retention details, and [SOURCES.md](./SOURCES.md) for provider references.
+The production server uses the MySQL/TiDB-compatible store through `DATABASE_URL`. The SQLite store is retained as a unit-test helper.
 
-Read [GOOGLE_VERIFICATION.md](./GOOGLE_VERIFICATION.md) before changing Google OAuth from named-user testing mode to public production access.
+## Need the deeper technical details?
+
+Read [TECHNICAL.md](TECHNICAL.md) for the architecture, provider integration, scheduler contract, failure handling, security model, and Google OAuth setup.
+
+## References
+
+[1]: .env.example "MailDM environment variable template"
+[2]: src/discord/commands.js "MailDM Discord command definitions"
+[3]: src/discord/register-commands.js "MailDM Discord command registration script"
+[4]: src/oauth/google.js "MailDM Google OAuth implementation"
+[5]: src/security/index.js "MailDM security helpers"
