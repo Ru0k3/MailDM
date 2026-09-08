@@ -1,11 +1,13 @@
 const OPENAI_BASE_URL = 'https://api.openai.com/v1';
 const ANTHROPIC_BASE_URL = 'https://api.anthropic.com/v1';
 const OPENROUTER_BASE_URL = 'https://openrouter.ai/api/v1';
+const NVIDIA_BASE_URL = 'https://integrate.api.nvidia.com/v1';
 
 export const PROVIDERS = {
   openai: { name: 'OpenAI', baseUrl: OPENAI_BASE_URL, protocol: 'openai-compatible' },
   anthropic: { name: 'Anthropic', baseUrl: ANTHROPIC_BASE_URL, protocol: 'anthropic' },
   openrouter: { name: 'OpenRouter', baseUrl: OPENROUTER_BASE_URL, protocol: 'openai-compatible' },
+  nvidia: { name: 'NVIDIA NIM', baseUrl: NVIDIA_BASE_URL, protocol: 'openai-compatible' },
   custom: { name: 'Custom', baseUrl: null, protocol: 'openai-compatible' }
 };
 

@@ -12,7 +12,7 @@ export const COMMANDS = [
   { name: 'set-time', description: 'Set daily summary time', options: [{ name: 'time', description: 'Time in 24-hour HH:MM format, e.g. 09:00', type: 3, required: true }, { name: 'timezone', description: 'IANA timezone, e.g. America/New_York', type: 3, required: false }] },
   { name: 'set-ai-provider', description: 'Set the legacy default AI provider', options: [{ name: 'provider', description: 'AI provider to use', type: 3, required: true, choices: [{ name: 'OpenAI', value: 'openai' }, { name: 'Anthropic', value: 'anthropic' }] }] },
   { name: 'set-model', description: 'Set a model selection token from /models', options: [{ name: 'selection', description: 'Model selection token from /models', type: 3, required: true }] },
-  { name: 'set-ai-key', description: 'Add a provider API key privately', options: [{ name: 'provider', description: 'AI provider this key belongs to', type: 3, required: true, choices: [{ name: 'OpenAI', value: 'openai' }, { name: 'Anthropic', value: 'anthropic' }, { name: 'OpenRouter', value: 'openrouter' }, { name: 'Custom', value: 'custom' }] }, { name: 'key', description: 'Your API key', type: 3, required: true }, { name: 'base_url', description: 'Custom API base URL (for Custom provider)', type: 3, required: false }, { name: 'label', description: 'Friendly label for this credential', type: 3, required: false }] },
+  { name: 'set-ai-key', description: 'Add a provider API key privately', options: [{ name: 'provider', description: 'AI provider this key belongs to', type: 3, required: true, choices: [{ name: 'OpenAI', value: 'openai' }, { name: 'Anthropic', value: 'anthropic' }, { name: 'OpenRouter', value: 'openrouter' }, { name: 'NVIDIA NIM', value: 'nvidia' }, { name: 'Custom', value: 'custom' }] }, { name: 'key', description: 'Your API key', type: 3, required: true }, { name: 'base_url', description: 'Custom API base URL (for Custom provider)', type: 3, required: false }, { name: 'label', description: 'Friendly label for this credential', type: 3, required: false }] },
   { name: 'models', description: 'Browse and select your available AI models' },
   { name: 'remove-api-key', description: 'Remove a stored AI credential', options: [{ name: 'credential', description: 'Credential selection token from /models', type: 3, required: true }] },
   { name: 'summary-now', description: 'Summarize recent Gmail' },
@@ -139,7 +139,7 @@ export async function handleInteraction(interaction, deps) {
       }
       return response;
     }
-    catch (error) { if (error instanceof PipelineError) return reply(error.code === 'REAUTH_REQUIRED' ? 'Gmail authorization needs attention. Use `/reauthorize`.' : error.code === 'NO_AI_PROVIDER' ? error.message : ['AI_FAILURE', 'AI_AUTH_FAILURE'].includes(error.code) ? 'Your AI provider needs attention. Check `/models` and `/set-ai-key`.' : error.message); throw error; }
+    catch (error) { if (error instanceof PipelineError) return reply(error.code === 'REAUTH_REQUIRED' ? 'Gmail authorization needs attention. Use `/reauthorize`.' : error.code === 'NO_AI_PROVIDER' ? error.message : error.code === 'AI_FAILURE' || error.code === 'AI_AUTH_FAILURE' ? 'Your AI provider needs attention. Check `/models` and `/set-ai-key`.' : ['AI_RATE_LIMIT', 'AI_TIMEOUT', 'AI_NETWORK_FAILURE'].includes(error.code) ? error.message : error.message); throw error; }
   }
   return reply('Unknown command.');
 }

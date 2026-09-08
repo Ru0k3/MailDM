@@ -10,9 +10,15 @@ export function buildSummarizerMessages(emails) {
 
 function classifyResponseError(name, status, responseBody = undefined) {
   const error = new Error(`${name} request failed: ${status}`);
-  error.code = [401, 403].includes(status) ? 'AI_AUTH_FAILURE' : 'AI_FAILURE';
+  error.code = [401, 403].includes(status) ? 'AI_AUTH_FAILURE' : status === 429 ? 'AI_RATE_LIMIT' : 'AI_FAILURE';
   error.status = status;
   if (responseBody !== undefined) error.responseBody = responseBody;
+  return error;
+}
+
+function classifyTransportError(name, cause) {
+  const error = new Error(`${name} request failed before receiving a response`, { cause });
+  error.code = cause?.name === 'AbortError' || ['UND_ERR_HEADERS_TIMEOUT', 'UND_ERR_CONNECT_TIMEOUT', 'UND_ERR_BODY_TIMEOUT', 'ABORT_ERR'].includes(cause?.code) ? 'AI_TIMEOUT' : 'AI_NETWORK_FAILURE';
   return error;
 }
 
@@ -23,8 +29,8 @@ async function readResponseBody(response) {
 
 export class OpenAICompatibleAdapter {
   constructor({ apiKey, model, baseUrl, fetchImpl = fetch }) { this.apiKey = apiKey; this.model = model; this.baseUrl = baseUrl.replace(/\/$/, ''); this.fetchImpl = fetchImpl; }
-  async listModels() { const response = await this.fetchImpl(`${this.baseUrl}/models`, { headers: { authorization: `Bearer ${this.apiKey}`, accept: 'application/json' } }); if (!response.ok) throw classifyResponseError('OpenAI-compatible model list', response.status, await readResponseBody(response)); const json = await response.json(); return (json.data ?? []).map((model) => ({ id: model.id ?? model.name, name: model.name })); }
-  async summarize(emails) { const response = await this.fetchImpl(`${this.baseUrl}/chat/completions`, { method: 'POST', headers: { authorization: `Bearer ${this.apiKey}`, 'content-type': 'application/json' }, body: JSON.stringify({ model: this.model, temperature: 0.2, messages: buildSummarizerMessages(emails) }) }); if (!response.ok) throw classifyResponseError('OpenAI-compatible', response.status, await readResponseBody(response)); const json = await response.json(); return json.choices?.[0]?.message?.content ?? ''; }
+  async listModels() { let response; try { response = await this.fetchImpl(`${this.baseUrl}/models`, { headers: { authorization: `Bearer ${this.apiKey}`, accept: 'application/json' } }); } catch (error) { throw classifyTransportError('OpenAI-compatible model list', error); } if (!response.ok) throw classifyResponseError('OpenAI-compatible model list', response.status, await readResponseBody(response)); const json = await response.json(); return (json.data ?? []).map((model) => ({ id: model.id ?? model.name, name: model.name })); }
+  async summarize(emails) { let response; try { response = await this.fetchImpl(`${this.baseUrl}/chat/completions`, { method: 'POST', headers: { authorization: `Bearer ${this.apiKey}`, 'content-type': 'application/json' }, body: JSON.stringify({ model: this.model, temperature: 0.2, messages: buildSummarizerMessages(emails) }) }); } catch (error) { throw classifyTransportError('OpenAI-compatible', error); } if (!response.ok) throw classifyResponseError('OpenAI-compatible', response.status, await readResponseBody(response)); const json = await response.json(); return json.choices?.[0]?.message?.content ?? ''; }
 }
 
 export class AnthropicAdapter {
@@ -43,6 +49,7 @@ export function makeProviderAdapter(credential, fetchImpl = fetch) {
 export function makeSummarizer(settings, env = process.env, fetchImpl = fetch) {
   const provider = settings.aiProvider ?? 'openai';
   const baseUrl = settings.baseUrl ?? providerDefinition(provider).baseUrl;
-  const adapter = makeProviderAdapter({ provider, baseUrl, apiKey: settings.aiApiKey ?? (provider === 'anthropic' ? env.ANTHROPIC_API_KEY : env.OPENAI_API_KEY), model: settings.aiModel }, fetchImpl);
+  const apiKey = settings.aiApiKey ?? (provider === 'anthropic' ? env.ANTHROPIC_API_KEY : provider === 'nvidia' ? env.NVIDIA_API_KEY : env.OPENAI_API_KEY);
+  const adapter = makeProviderAdapter({ provider, baseUrl, apiKey, model: settings.aiModel }, fetchImpl);
   return adapter;
 }

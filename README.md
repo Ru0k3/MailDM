@@ -29,6 +29,7 @@ Copy `.env.example` to `.env` and fill in the values below. Never commit `.env`,
 | `ADMIN_DIAGNOSTIC_SECRET` | Temporary maintenance diagnostics | A separate long random secret for the temporary processed-item diagnostic endpoints. Keep it private and do not share it in a URL or chat. |
 | `OPENAI_API_KEY` | Optional provider fallback | An optional server-side OpenAI key. Most users should add their own key privately with `/set-ai-key` instead. |
 | `ANTHROPIC_API_KEY` | Optional provider fallback | An optional server-side Anthropic key. Most users should add their own key privately with `/set-ai-key` instead. |
+| `NVIDIA_API_KEY` | Optional provider fallback | An optional server-side NVIDIA NIM key. Most users should add their own key privately with `/set-ai-key` instead. |
 
 ### Discord command registration
 
@@ -47,7 +48,7 @@ The registration script still recognizes `DISCORD_REGISTER_GUILD_ID` as an optio
 | `/settings` | Shows your MailDM settings. | Anywhere |
 | `/set-time` | Sets your daily summary time, such as `09:00`, with an optional IANA timezone such as `America/New_York`. | Anywhere |
 | `/set-ai-provider` | Sets the legacy default provider preference: OpenAI or Anthropic. | Anywhere |
-| `/set-ai-key` | Adds an OpenAI, Anthropic, OpenRouter, or custom OpenAI-compatible provider key. | **DM only** |
+| `/set-ai-key` | Adds an OpenAI, Anthropic, OpenRouter, NVIDIA NIM, or custom OpenAI-compatible provider key. | **DM only** |
 | `/models` | Browses available models for your stored credentials. | **DM only** |
 | `/set-model` | Selects a model using a short-lived selection token from `/models`. | **DM only** |
 | `/remove-api-key` | Removes a stored AI credential using its selection token. | **DM only** |

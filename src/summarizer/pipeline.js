@@ -78,7 +78,7 @@ export async function runSummaryForUser({ discordUserId, store, env = process.en
   try {
     summary = await summarizerFactory(effectiveSettings, env, fetchImpl).summarize(emails);
   } catch (error) {
-    const code = error?.code === 'AI_AUTH_FAILURE' ? 'AI_AUTH_FAILURE' : 'AI_FAILURE';
+    const code = ['AI_AUTH_FAILURE', 'AI_RATE_LIMIT', 'AI_TIMEOUT', 'AI_NETWORK_FAILURE'].includes(error?.code) ? error.code : 'AI_FAILURE';
     console.error('AI provider request failed before PipelineError wrapping', {
       code,
       status: error?.status ?? error?.response?.status,
@@ -86,7 +86,16 @@ export async function runSummaryForUser({ discordUserId, store, env = process.en
       message: error?.message,
       cause: error?.cause
     });
-    throw new PipelineError(code, code === 'AI_AUTH_FAILURE' ? 'The configured AI key was rejected.' : 'The configured AI provider rejected or rate-limited the request.', error);
+    const message = code === 'AI_AUTH_FAILURE'
+      ? 'The configured AI key was rejected.'
+      : code === 'AI_RATE_LIMIT'
+      ? 'The configured AI provider rate-limited the request.'
+      : code === 'AI_TIMEOUT'
+      ? 'The configured AI provider did not respond in time.'
+      : code === 'AI_NETWORK_FAILURE'
+      ? 'The configured AI provider could not be reached.'
+      : 'The configured AI provider rejected or rate-limited the request.';
+    throw new PipelineError(code, message, error);
   }
 
   if (autoRecord) await recordProcessedItems();
