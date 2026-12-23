@@ -1,0 +1,10 @@
+title = "MailDM gitleaks config"
+
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Obvious dummy Discord snowflake used in tests and CI smoke env; not a real application or user id."
+regexes = [
+  '''123456789012345678''',
+]
