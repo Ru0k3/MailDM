@@ -51,7 +51,12 @@ services:
         condition: service_healthy
     environment:
       DATABASE_URL: mysql://${MYSQL_USER:-maildm}:${MYSQL_PASSWORD:?set MYSQL_PASSWORD in .env}@mysql:3306/${MYSQL_DATABASE:-maildm}
-    command: ["./node_modules/.bin/drizzle-kit", "migrate"]
+    command:
+      [
+        "sh",
+        "-c",
+        "for i in $(seq 1 15); do ./node_modules/.bin/drizzle-kit migrate && exit 0; echo migrate retry $$i; sleep 4; done; exit 1",
+      ]
 
   app:
     build:
