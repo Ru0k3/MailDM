@@ -22,6 +22,34 @@
       "when": 1787859353538,
       "tag": "0002_bumpy_goliath",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "5",
+      "when": 1798054216549,
+      "tag": "0003_drop_users_table",
+      "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "5",
+      "when": 1798054523738,
+      "tag": "0004_retention_fencing",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "5",
+      "when": 1798055375481,
+      "tag": "0005_oauth_expected_account",
+      "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "5",
+      "when": 1798055728352,
+      "tag": "0006_oauth_pending_confirm",
+      "breakpoints": true
     }
   ]
 }

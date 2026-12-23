@@ -1,50 +1,72 @@
-import { Toaster } from "@/components/ui/sonner";
-import { TooltipProvider } from "@/components/ui/tooltip";
-import NotFound from "@/pages/NotFound";
-import { Route, Switch } from "wouter";
+import { useEffect, useState } from "react";
 import ErrorBoundary from "./components/ErrorBoundary";
 import { ThemeProvider } from "./contexts/ThemeContext";
-import Home from "./pages/Home";
-import OAuthResult from "./pages/OAuthResult";
 import GmailReadiness from "./pages/GmailReadiness";
+import Home from "./pages/Home";
+import NotFound from "./pages/NotFound";
+import OAuthResult from "./pages/OAuthResult";
 import Privacy from "./pages/Privacy";
+import Setup from "./pages/Setup";
 import Status from "./pages/Status";
 import Terms from "./pages/Terms";
 
-function Router() {
-  // make sure to consider if you need authentication for certain routes
-  return (
-    <Switch>
-      <Route path={"/"} component={Home} />
-      <Route path={"/oauth/success"} component={() => <OAuthResult outcome="success" />} />
-      <Route path={"/oauth/error"} component={() => <OAuthResult outcome="error" />} />
-      <Route path={"/status"} component={Status} />
-      <Route path={"/gmail-readiness"} component={GmailReadiness} />
-      <Route path={"/privacy"} component={Privacy} />
-      <Route path={"/terms"} component={Terms} />
-      <Route path={"/404"} component={NotFound} />
-      {/* Final fallback route */}
-      <Route component={NotFound} />
-    </Switch>
-  );
-}
+const titles: Record<string, string> = {
+  "/": "MailDM — Your unread mail, distilled",
+  "/setup": "Setup guide — MailDM",
+  "/status": "Status — MailDM",
+  "/gmail-readiness": "Gmail readiness — MailDM",
+  "/privacy": "Privacy — MailDM",
+  "/terms": "Terms — MailDM",
+  "/oauth/success": "Gmail connected — MailDM",
+  "/oauth/error": "Connection did not complete — MailDM",
+};
 
-// NOTE: About Theme
-// - First choose a default theme according to your design style (dark or light bg), than change color palette in index.css
-//   to keep consistent foreground/background color across components
-// - If you want to make theme switchable, pass `switchable` ThemeProvider and use `useTheme` hook
+function Router() {
+  const [location, setLocation] = useState(() => window.location.pathname);
+
+  useEffect(() => {
+    const onPopState = () => setLocation(window.location.pathname);
+    window.addEventListener("popstate", onPopState);
+    return () => window.removeEventListener("popstate", onPopState);
+  }, []);
+
+  useEffect(() => {
+    document.title = titles[location] ?? "Page not found — MailDM";
+  }, [location]);
+
+  switch (location) {
+    case "/":
+      return <Home />;
+    case "/setup":
+      return <Setup />;
+    case "/oauth/success":
+      return <OAuthResult outcome="success" />;
+    case "/oauth/error":
+      return <OAuthResult outcome="error" />;
+    case "/status":
+      return <Status />;
+    case "/gmail-readiness":
+      return <GmailReadiness />;
+    case "/privacy":
+      return <Privacy />;
+    case "/terms":
+      return <Terms />;
+    default:
+      return <NotFound />;
+  }
+}
 
 function App() {
   return (
     <ErrorBoundary>
-      <ThemeProvider
-        defaultTheme="light"
-        // switchable
-      >
-        <TooltipProvider>
-          <Toaster />
-          <Router />
-        </TooltipProvider>
+      <ThemeProvider defaultTheme="light">
+        <a
+          className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-50 focus:inline-flex focus:min-h-11 focus:items-center focus:rounded-full focus:bg-[#1f302b] focus:px-5 focus:text-sm focus:font-bold focus:text-[#fbf7ee]"
+          href="#main-content"
+        >
+          Skip to content
+        </a>
+        <Router />
       </ThemeProvider>
     </ErrorBoundary>
   );

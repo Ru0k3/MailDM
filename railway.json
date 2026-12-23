@@ -1,0 +1,15 @@
+{
+  "$schema": "https://railway.com/railway.schema.json",
+  "build": {
+    "builder": "DOCKERFILE",
+    "dockerfilePath": "Dockerfile"
+  },
+  "deploy": {
+    "healthcheckPath": "/healthz",
+    "healthcheckTimeout": 120,
+    "numReplicas": 1,
+    "preDeployCommand": ["./node_modules/.bin/drizzle-kit migrate"],
+    "restartPolicyMaxRetries": 3,
+    "restartPolicyType": "ON_FAILURE"
+  }
+}

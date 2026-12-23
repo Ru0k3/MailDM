@@ -1,0 +1,37 @@
+# Secrets: never bake a local .env into the image. The server imports
+# dotenv/config, so a stray .env would silently override platform vars.
+.env
+.env.*
+!.env.example
+
+# VCS / tooling
+.git
+.gitignore
+.github
+.vscode
+.idea
+
+# Dependencies and build output are rebuilt inside the image
+node_modules
+.pnpm-store
+dist
+build
+coverage
+*.tsbuildinfo
+
+# Logs and runtime junk
+logs
+*.log
+.webdev
+.project-config.json
+
+# OS / editor
+.DS_Store
+Thumbs.db
+*.swp
+*~
+
+# Docs and template snapshot are not needed to build or run
+*.md
+docs
+template.json

@@ -1,0 +1,151 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+# Least privilege: CI only reads the repo. No job here publishes anything.
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  # Pinned to match .nvmrc / package.json "packageManager" / Dockerfile.
+  NODE_VERSION: "24"
+  PNPM_VERSION: "10.4.1"
+
+jobs:
+  verify:
+    name: Typecheck, test (coverage), build
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+
+      # pnpm must exist before setup-node so its pnpm cache can resolve.
+      - uses: pnpm/action-setup@v6
+        with:
+          version: ${{ env.PNPM_VERSION }}
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: pnpm
+
+      - name: Install (frozen lockfile)
+        run: pnpm install --frozen-lockfile
+
+      # No ESLint in this repo; "lint" is the strict TypeScript check.
+      - name: Typecheck (lint)
+        run: pnpm lint
+
+      # Report-only for now: the tree is not Prettier-clean yet (55 files
+      # differ). Flip continue-on-error off once a formatting pass lands;
+      # do not reformat inside an unrelated PR.
+      - name: Format check (report-only)
+        continue-on-error: true
+        run: pnpm format:check
+
+      # Coverage thresholds live in vitest.config.ts (floor = measured - 2).
+      # The default suite is fully mocked; live credential checks stay
+      # opt-in behind LIVE_TESTS=1 and never run in CI.
+      - name: Tests with coverage
+        run: pnpm test:coverage
+
+      - name: Upload coverage report
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: coverage
+          path: coverage/
+          if-no-files-found: ignore
+          retention-days: 14
+
+      - name: Build (client + server bundle)
+        run: pnpm build
+
+      # Report-only: production dependency advisories are surfaced in the
+      # log without blocking merges on transitive issues that have no fix
+      # available yet. Review the output; tighten to a hard gate once the
+      # tree audits clean at --audit-level=high.
+      - name: Dependency audit (report-only)
+        continue-on-error: true
+        run: pnpm audit --prod --audit-level=high
+
+  secrets:
+    name: Secret scan (gitleaks)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          # Full history so gitleaks scans past commits, not just HEAD.
+          fetch-depth: 0
+
+      - uses: gitleaks/gitleaks-action@v3
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  docker:
+    name: Docker image build
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: docker/setup-buildx-action@v4
+
+      # Build only — nothing is pushed from CI. This proves the Dockerfile
+      # (deps -> build -> runtime, node_modules shipped for the external
+      # esbuild bundle + drizzle-kit migrate) still assembles.
+      - uses: docker/build-push-action@v7
+        with:
+          context: .
+          push: false
+          tags: maildm:ci
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+  smoke:
+    name: Compose smoke (migrate + healthz)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - name: Generate throwaway env
+        run: |
+          cat > .env <<EOF
+          NODE_ENV=production
+          PORT=3000
+          APP_PORT=3000
+          MYSQL_DATABASE=maildm
+          MYSQL_USER=maildm
+          MYSQL_PASSWORD=$(openssl rand -hex 24)
+          MYSQL_ROOT_PASSWORD=$(openssl rand -hex 24)
+          DISCORD_APPLICATION_ID=123456789012345678
+          VITE_DISCORD_APPLICATION_ID=123456789012345678
+          DISCORD_BOT_TOKEN=ci-dummy-token
+          DISCORD_PUBLIC_KEY=$(printf 'a%.0s' $(seq 64))
+          GOOGLE_CLIENT_ID=ci-dummy
+          GOOGLE_CLIENT_SECRET=ci-dummy
+          GOOGLE_REDIRECT_URI=https://example.com/api/auth/google/callback
+          CREDENTIAL_ENCRYPTION_KEY=$(openssl rand -base64 32)
+          DATABASE_URL=mysql://maildm:unused@mysql:3306/maildm
+          EOF
+      - name: Compose up and check health
+        run: |
+          docker compose up -d --build
+          for i in $(seq 1 60); do
+            if curl -fsS http://127.0.0.1:3000/healthz; then echo; exit 0; fi
+            sleep 5
+          done
+          docker compose logs
+          exit 1
+      - name: Compose down
+        if: always()
+        run: docker compose down -v

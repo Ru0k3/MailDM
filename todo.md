@@ -1,35 +1,40 @@
-# Project TODO
+# MailDM TODO
 
-- [x] Define MailDM domain models, security boundaries, provider contracts, and retention rules.
-- [x] Create a secure database schema and migration for Discord identities, Gmail connections, encrypted credentials, schedules, jobs, delivery history, and audit-safe events.
-- [x] Build a polished MailDM landing page, live status view, and public OAuth success/error pages.
-- [x] Implement Discord HTTP Interaction signature verification, slash-command routing, and Discord REST API DM delivery.
-- [x] Implement multi-user, multi-Gmail-account configuration with labels, account attribution, disconnect, and reauthorization flows.
-- [x] Implement Google OAuth authorization-code linking with one-time state validation and encrypted refresh-token persistence.
-- [x] Implement strictly read-only Gmail unread-message retrieval, in-memory sanitization, bounded normalization, filtering, and deduplication.
-- [x] Implement DM-only AI provider credential setup, fixed recommended model lists, validation, encryption, and safe credential handling.
-- [x] Implement structured summary generation through extensible AI provider adapters and retain only safe summary metadata/history.
-- [x] Implement per-user timezone scheduling through managed scheduled HTTP callbacks with transactional claims, idempotent delivery, retry-safe behavior, and the exact no-mail message.
-- [x] Implement Gmail reauthorization prompts and retry-safe callback rearming for transient digest failures.
-- [x] Define extensible source and delivery interfaces for later Outlook, Slack, and read-only GitHub notification integrations.
-- [x] Add unit tests, integration-focused tests, project documentation, and secure deployment configuration guidance.
-- [x] Perform type checks, run tests, and verify the rendered experience at desktop and mobile sizes.
-- [x] Save the initial Manus implementation checkpoint.
-- [x] Deliver the secure end-to-end setup and test instructions.
-- [x] Restrict the user-facing MVP scope and documentation to Gmail-only, with Outlook, Slack, and GitHub deferred.
-- [x] Add a `/sample` command that delivers a clear illustrative brief before OAuth or AI-key setup.
-- [x] Add first-class `/settings` and `/summary-now` commands using real configuration and data.
-- [x] Add feedback storage and verified thumbs-up/down interactions for delivered briefs.
-- [x] Replace soft account disconnection with disconnect-and-purge deletion of Gmail tokens and associated account data.
-- [x] Add user data-deletion handling and public privacy/Google OAuth verification preparation pages.
-- [x] Add adversarial prompt-injection, Gmail normalization, and AI-key validation success/failure tests.
-- [x] Re-run verification, save the Gmail-only MVP checkpoint, and deliver the updated setup/test guide.
-- [x] Recover the stopped development server and verify preview responsiveness.
-- [x] Investigate and mitigate the repeated development-server stop caused by external Discord command-registration requests.
-- [x] Verify MailDM environment-variable presence without exposing secret values.
-- [x] Inspect crash logs and identify why the development server stopped responding.
-- [x] Restart the development server and verify the public preview port is exposed.
-- [x] Save a checkpoint containing the startup-resilience fix.
-- [x] Push the completed MailDM code to the GitHub repository on a review branch and verify the remote diff.
-- [ ] Reconcile the local MailDM history with GitHub main so the review branch has a common ancestor.
-- [ ] Verify the pushed review branch contents with a successful GitHub comparison or pull-request URL and record the branch and commit for review.
+Open work only. Finished work belongs in [CHANGELOG.md](./CHANGELOG.md), not here.
+Keep this list honest: if an item is done, delete it and add a changelog line.
+
+## Launch decisions (operator)
+
+- [ ] Choose the Google path for the live instance: Personal (solo), External Testing (named testers, 7-day re-consent), External production under the personal-use exception, or verified public. See [GOOGLE_VERIFICATION.md](./GOOGLE_VERIFICATION.md).
+- [ ] Pick the always-on host and the stable custom domain. Verify the domain in Google Search Console before any verification submission.
+- [ ] Publish a real support contact on the privacy page. "DM the bot" is not enough for Google verification or for deletion requests from users who lost Discord access.
+- [ ] Set the GitHub repository description and topics (draft in [docs/share-kit.md](./docs/share-kit.md)).
+- [ ] Decide the first testers by name. Do not invite public users before Google verification.
+
+## Google verification (only if going public)
+
+- [ ] Separate production Google Cloud project (testing stays on its own project).
+- [ ] Brand verification: name, logo, support email, homepage/privacy/terms on the verified domain.
+- [ ] Restricted-scope justification, including why `gmail.metadata` is not enough.
+- [ ] Unlisted English demo video (outline in [GOOGLE_VERIFICATION.md](./GOOGLE_VERIFICATION.md)).
+- [ ] Budget and schedule the annual CASA security assessment.
+
+## Product
+
+- [ ] Review the recommended model list in `server/maildmConfig.ts` against provider deprecation pages on a set cadence, and migrate stored user choices when a model is retired. A retired model must never retry forever on a user's key.
+- [ ] Decide the unread-backlog story: bounded newest-first fetch means old unread mail can starve or look like today's news. Bound the window or label backlog age in the brief.
+- [ ] Decide whether `/summary-now` should ever allow a second brief the same day, and make the reply say what will happen either way.
+- [ ] Outlook, Slack, and GitHub sources: not enabled. Each needs its own permission, privacy, and testing work before it is promised anywhere.
+- [ ] Custom OpenAI-compatible provider: not enabled. Implement it fully or remove the type.
+
+## Operations
+
+- [ ] Confirm database backups and `CREDENTIAL_ENCRYPTION_KEY` backup are stored separately, and test a restore.
+- [ ] Write the key-rotation runbook: bot token, Google client secret, user AI keys, and the planned re-encryption path for the credential encryption key.
+- [ ] Watch delivery failures somewhere a human will see them: missed runs, blocked DMs, repeated provider errors, and reauthorization backlog.
+- [ ] Keep an eye on Gmail and Discord quota/rate-limit behaviour as user count grows; stagger same-time deliveries before it bites.
+
+## Docs
+
+- [ ] After any command, provider, model, retention, or hosting change, update README, setup guide, architecture, and failure modes in the same pull request.
+- [ ] Add real screenshots or a short demo only when they show the true current flow, including the named-tester limit. No mock numbers.

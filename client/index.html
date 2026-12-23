@@ -1,25 +1,41 @@
 <!doctype html>
 <html lang="en">
-
   <head>
     <meta charset="UTF-8" />
-    <meta
-      name="viewport"
-      content="width=device-width, initial-scale=1.0, maximum-scale=1" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>MailDM — Your unread mail, distilled</title>
-    <meta name="description" content="A private Gmail-to-Discord daily briefing service." />
+    <meta
+      name="description"
+      content="A private Gmail-to-Discord daily briefing service. Private beta: named Gmail test users only while Google testing mode lasts."
+    />
+    <meta name="theme-color" content="#1f302b" />
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='32' fill='%231f302b'/%3E%3Ctext x='32' y='44' font-family='Georgia,serif' font-size='36' fill='%23f7f4ed' text-anchor='middle'%3EM%3C/text%3E%3C/svg%3E"
+    />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="MailDM" />
+    <meta property="og:title" content="MailDM — Your unread mail, distilled" />
+    <meta
+      property="og:description"
+      content="A private Gmail-to-Discord daily briefing service. Private beta: named Gmail test users only while Google testing mode lasts."
+    />
+    <meta name="twitter:card" content="summary" />
+    <meta name="twitter:title" content="MailDM — Your unread mail, distilled" />
+    <meta
+      name="twitter:description"
+      content="A private Gmail-to-Discord daily briefing service. Private beta: named Gmail test users only while Google testing mode lasts."
+    />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Manrope:wght@400;500;600;700;800&family=Playfair+Display:ital,wght@0,600;0,700;1,600&display=swap" rel="stylesheet" />
+    <link
+      href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Manrope:wght@400;500;600;700;800&family=Playfair+Display:ital,wght@0,600;0,700;1,600&display=swap"
+      rel="stylesheet"
+    />
   </head>
 
   <body>
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
-    <script
-      defer
-      src="%VITE_ANALYTICS_ENDPOINT%/umami"
-      data-website-id="%VITE_ANALYTICS_WEBSITE_ID%"></script>
   </body>
-
 </html>

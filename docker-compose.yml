@@ -1,0 +1,80 @@
+# MailDM self-host baseline: app + MySQL 8.
+# Works on any VPS / Oracle Always Free VM / Coolify (as a Compose app).
+#
+#   cp .env.example .env   # fill every value; no secrets live in this file
+#   docker compose up -d --build
+#
+# Order is enforced: mysql healthy -> migrate runs once and exits 0 ->
+# app starts. The app is a single always-on instance on purpose: the
+# scheduler runs in-process and Discord interactions must answer within
+# 3 seconds, so do not scale this service to 2+ replicas and do not let
+# it sleep. See docs/DEPLOY.md.
+#
+# MySQL is NOT published to the host. Only the app can reach it, over the
+# compose network. Put HTTPS in front of the app (Caddy / nginx / Coolify
+# domain) before pointing Discord and Google at it; both require a stable
+# public HTTPS URL.
+
+services:
+  mysql:
+    image: mysql:8
+    restart: unless-stopped
+    environment:
+      MYSQL_DATABASE: ${MYSQL_DATABASE:-maildm}
+      MYSQL_USER: ${MYSQL_USER:-maildm}
+      # Required, no defaults: set strong values in .env (see .env.example).
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:?set MYSQL_PASSWORD in .env}
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?set MYSQL_ROOT_PASSWORD in .env}
+    volumes:
+      - mysql-data:/var/lib/mysql
+    healthcheck:
+      test:
+        [
+          "CMD-SHELL",
+          'mysqladmin ping -h localhost -u root -p"$$MYSQL_ROOT_PASSWORD"',
+        ]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 20s
+
+  # One-shot migration step. Applies the committed drizzle/*.sql files.
+  # Never use `pnpm db:push` in production: it generates migrations first.
+  migrate:
+    build:
+      context: .
+      args:
+        VITE_DISCORD_APPLICATION_ID: ${VITE_DISCORD_APPLICATION_ID:-}
+    restart: "no"
+    depends_on:
+      mysql:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: mysql://${MYSQL_USER:-maildm}:${MYSQL_PASSWORD:?set MYSQL_PASSWORD in .env}@mysql:3306/${MYSQL_DATABASE:-maildm}
+    command: ["./node_modules/.bin/drizzle-kit", "migrate"]
+
+  app:
+    build:
+      context: .
+      args:
+        VITE_DISCORD_APPLICATION_ID: ${VITE_DISCORD_APPLICATION_ID:-}
+    restart: unless-stopped
+    depends_on:
+      mysql:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+    env_file:
+      - .env
+    environment:
+      NODE_ENV: production
+      PORT: "3000"
+      # Overrides any DATABASE_URL in .env: inside compose the database
+      # host is the "mysql" service, not localhost.
+      DATABASE_URL: mysql://${MYSQL_USER:-maildm}:${MYSQL_PASSWORD:?set MYSQL_PASSWORD in .env}@mysql:3306/${MYSQL_DATABASE:-maildm}
+    ports:
+      - "127.0.0.1:${APP_PORT:-3000}:3000"
+    # Healthcheck is inherited from the Dockerfile (GET /healthz).
+
+volumes:
+  mysql-data:

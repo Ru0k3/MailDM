@@ -1,0 +1,49 @@
+# Render Blueprint. Docs: https://render.com/docs/blueprint-spec
+#
+# Two hard requirements shape this file:
+# 1. Always-on. Discord needs an interaction response within 3 seconds;
+#    Render's free web tier spins down after ~15 min idle and takes ~1 min
+#    to wake, which breaks every cold slash command. Use a paid instance
+#    (plan below) and check current pricing before deploying.
+# 2. MySQL. Render's managed database is Postgres; MailDM is MySQL-only
+#    (drizzle dialect "mysql", mysql2 driver). DATABASE_URL must point at
+#    an external MySQL 8 (or a self-hosted MySQL private service + disk,
+#    which you then back up and upgrade yourself).
+#
+# The scheduler runs in-process: keep exactly one instance.
+
+services:
+  - type: web
+    name: maildm
+    runtime: docker
+    dockerfilePath: ./Dockerfile
+    branch: main
+    plan: starter # paid, always-on; verify current plans/pricing on Render
+    numInstances: 1 # in-process scheduler: never scale past 1
+    healthCheckPath: /healthz
+    # Apply committed migrations before the new version takes traffic.
+    # Never `db:push` here: it generates migrations from schema drift.
+    preDeployCommand: ./node_modules/.bin/drizzle-kit migrate
+    envVars:
+      - key: NODE_ENV
+        value: production
+      # PORT is assigned by Render; do not set it.
+      # Secrets: fill in the Render dashboard (sync: false = not in git).
+      - key: DATABASE_URL
+        sync: false # external MySQL 8 URL, see header
+      - key: DISCORD_APPLICATION_ID
+        sync: false
+      - key: DISCORD_PUBLIC_KEY
+        sync: false
+      - key: DISCORD_BOT_TOKEN
+        sync: false
+      - key: GOOGLE_CLIENT_ID
+        sync: false
+      - key: GOOGLE_CLIENT_SECRET
+        sync: false
+      - key: GOOGLE_REDIRECT_URI
+        sync: false # https://<your-domain>/api/auth/google/callback
+      - key: CREDENTIAL_ENCRYPTION_KEY
+        sync: false # openssl rand -base64 32; never change after launch
+      - key: PUBLIC_BASE_URL
+        sync: false # optional; https://<your-domain> once final

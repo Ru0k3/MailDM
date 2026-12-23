@@ -10,33 +10,18 @@ import {
   varchar,
 } from "drizzle-orm/mysql-core";
 
-/**
- * Core user table backing auth flow.
- * Extend this file with additional tables as your product grows.
- * Columns use camelCase to match both database fields and generated types.
- */
-export const users = mysqlTable("users", {
-  /**
-   * Surrogate primary key. Auto-incremented numeric value managed by the database.
-   * Use this for relations between tables.
-   */
-  id: int("id").autoincrement().primaryKey(),
-  /** Manus OAuth identifier (openId) returned from the OAuth callback. Unique per user. */
-  openId: varchar("openId", { length: 64 }).notNull().unique(),
-  name: text("name"),
-  email: varchar("email", { length: 320 }),
-  loginMethod: varchar("loginMethod", { length: 64 }),
-  role: mysqlEnum("role", ["user", "admin"]).default("user").notNull(),
-  createdAt: timestamp("createdAt").defaultNow().notNull(),
-  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
-  lastSignedIn: timestamp("lastSignedIn").defaultNow().notNull(),
-});
-
-export type User = typeof users.$inferSelect;
-export type InsertUser = typeof users.$inferInsert;
-
-export const sourceProviderValues = ["gmail", "outlook", "slack", "github"] as const;
-export const aiProviderValues = ["openai", "anthropic", "nvidia", "compatible"] as const;
+export const sourceProviderValues = [
+  "gmail",
+  "outlook",
+  "slack",
+  "github",
+] as const;
+export const aiProviderValues = [
+  "openai",
+  "anthropic",
+  "nvidia",
+  "compatible",
+] as const;
 export const connectionStatusValues = [
   "connected",
   "reauthorization_required",
@@ -60,14 +45,18 @@ export const discordUsers = mysqlTable(
     discordUserId: varchar("discord_user_id", { length: 32 }).notNull(),
     displayName: varchar("display_name", { length: 200 }),
     timezone: varchar("timezone", { length: 64 }).notNull().default("UTC"),
-    dailyDeliveryTime: varchar("daily_delivery_time", { length: 5 }).notNull().default("09:00"),
+    dailyDeliveryTime: varchar("daily_delivery_time", { length: 5 })
+      .notNull()
+      .default("09:00"),
     dmChannelId: varchar("dm_channel_id", { length: 32 }),
     activeAiProvider: mysqlEnum("active_ai_provider", aiProviderValues),
     activeModel: varchar("active_model", { length: 160 }),
     createdAt: timestamp("created_at").defaultNow().notNull(),
     updatedAt: timestamp("updated_at").defaultNow().onUpdateNow().notNull(),
   },
-  table => [uniqueIndex("discord_users_discord_user_id_uq").on(table.discordUserId)]
+  table => [
+    uniqueIndex("discord_users_discord_user_id_uq").on(table.discordUserId),
+  ]
 );
 
 /** One Gmail identity can be connected per label; provider fields enable later source connectors. */
@@ -85,7 +74,9 @@ export const connectedAccounts = mysqlTable(
     encryptedAccessToken: text("encrypted_access_token"),
     tokenExpiresAt: timestamp("token_expires_at"),
     grantedScopes: text("granted_scopes").notNull(),
-    status: mysqlEnum("status", connectionStatusValues).notNull().default("connected"),
+    status: mysqlEnum("status", connectionStatusValues)
+      .notNull()
+      .default("connected"),
     lastSuccessfulFetchAt: timestamp("last_successful_fetch_at"),
     lastSafeErrorCode: varchar("last_safe_error_code", { length: 80 }),
     createdAt: timestamp("created_at").defaultNow().notNull(),
@@ -97,7 +88,10 @@ export const connectedAccounts = mysqlTable(
       table.provider,
       table.accountEmail
     ),
-    index("connected_accounts_user_status_idx").on(table.discordUserId, table.status),
+    index("connected_accounts_user_status_idx").on(
+      table.discordUserId,
+      table.status
+    ),
   ]
 );
 
@@ -113,6 +107,18 @@ export const oauthStates = mysqlTable(
     provider: mysqlEnum("provider", sourceProviderValues).notNull(),
     requestedLabel: varchar("requested_label", { length: 120 }).notNull(),
     redirectUri: varchar("redirect_uri", { length: 1024 }).notNull(),
+    expectedAccountEmail: varchar("expected_account_email", { length: 320 }),
+    expectedConnectedAccountId: int("expected_connected_account_id"),
+    // Account-linking CSRF fence: the OAuth callback (a GET anyone holding
+    // the link can trigger) must never store the grant. It stashes the
+    // grant here, encrypted and AAD-bound to the owner, and only a POST
+    // presenting the confirm token (shown solely on the confirmation page
+    // rendered to whoever completed Google consent) may link it. Deny or
+    // confirm expiry revokes the pending grant and clears these columns.
+    pendingEncryptedRefreshToken: text("pending_encrypted_refresh_token"),
+    pendingAccountEmail: varchar("pending_account_email", { length: 320 }),
+    confirmTokenHash: varchar("confirm_token_hash", { length: 64 }),
+    confirmExpiresAt: timestamp("confirm_expires_at"),
     expiresAt: timestamp("expires_at").notNull(),
     consumedAt: timestamp("consumed_at"),
     createdAt: timestamp("created_at").defaultNow().notNull(),
@@ -138,7 +144,12 @@ export const aiCredentials = mysqlTable(
     createdAt: timestamp("created_at").defaultNow().notNull(),
     updatedAt: timestamp("updated_at").defaultNow().onUpdateNow().notNull(),
   },
-  table => [uniqueIndex("ai_credentials_user_provider_uq").on(table.discordUserId, table.provider)]
+  table => [
+    uniqueIndex("ai_credentials_user_provider_uq").on(
+      table.discordUserId,
+      table.provider
+    ),
+  ]
 );
 
 export const deliverySchedules = mysqlTable(
@@ -150,8 +161,9 @@ export const deliverySchedules = mysqlTable(
       .references(() => discordUsers.id, { onDelete: "cascade" }),
     localTime: varchar("local_time", { length: 5 }).notNull(),
     timezone: varchar("timezone", { length: 64 }).notNull(),
-    scheduleCronTaskUid: varchar("schedule_cron_task_uid", { length: 65 }),
-    status: mysqlEnum("status", scheduleStatusValues).notNull().default("active"),
+    status: mysqlEnum("status", scheduleStatusValues)
+      .notNull()
+      .default("active"),
     lastScheduledFor: timestamp("last_scheduled_for"),
     lastSafeErrorCode: varchar("last_safe_error_code", { length: 80 }),
     createdAt: timestamp("created_at").defaultNow().notNull(),
@@ -159,7 +171,8 @@ export const deliverySchedules = mysqlTable(
   },
   table => [
     uniqueIndex("delivery_schedules_user_uq").on(table.discordUserId),
-    uniqueIndex("delivery_schedules_task_uid_uq").on(table.scheduleCronTaskUid),
+    // Scheduler tick scans by status every minute.
+    index("delivery_schedules_status_idx").on(table.status),
   ]
 );
 
@@ -175,8 +188,12 @@ export const summaryJobs = mysqlTable(
       .references(() => discordUsers.id, { onDelete: "cascade" }),
     deliveryDate: varchar("delivery_date", { length: 10 }).notNull(),
     idempotencyKey: varchar("idempotency_key", { length: 160 }).notNull(),
-    status: mysqlEnum("status", summaryJobStatusValues).notNull().default("pending"),
+    status: mysqlEnum("status", summaryJobStatusValues)
+      .notNull()
+      .default("pending"),
     claimedAt: timestamp("claimed_at"),
+    // Lease fence: only the claimer holding this token may complete/fail the job.
+    claimToken: varchar("claim_token", { length: 64 }),
     completedAt: timestamp("completed_at"),
     deliveredAt: timestamp("delivered_at"),
     attemptCount: int("attempt_count").notNull().default(0),
@@ -186,7 +203,17 @@ export const summaryJobs = mysqlTable(
   },
   table => [
     uniqueIndex("summary_jobs_idempotency_key_uq").on(table.idempotencyKey),
-    index("summary_jobs_schedule_status_idx").on(table.scheduleId, table.status),
+    index("summary_jobs_schedule_status_idx").on(
+      table.scheduleId,
+      table.status
+    ),
+    index("summary_jobs_user_date_idx").on(
+      table.discordUserId,
+      table.deliveryDate
+    ),
+    // Stale-lease reclaim + retention purge of terminal jobs.
+    index("summary_jobs_status_claimed_idx").on(table.status, table.claimedAt),
+    index("summary_jobs_created_idx").on(table.createdAt),
   ]
 );
 
@@ -200,16 +227,26 @@ export const summaryHistory = mysqlTable(
     discordUserId: int("discord_user_id")
       .notNull()
       .references(() => discordUsers.id, { onDelete: "cascade" }),
-    headline: varchar("headline", { length: 240 }).notNull(),
-    overview: text("overview").notNull(),
+    // Brief text is scrubbed to NULL after 30 days (purgeExpiredData); the
+    // row itself (counts/feedback) is kept longer, so these are nullable.
+    headline: varchar("headline", { length: 240 }),
+    overview: text("overview"),
     itemCount: int("item_count").notNull(),
     noImportantMail: boolean("no_important_mail").notNull().default(false),
-    feedback: varchar("feedback", { length: 8 }),
+    feedback: mysqlEnum("feedback", ["up", "down"]),
     discordMessageId: varchar("discord_message_id", { length: 32 }),
     deliveredAt: timestamp("delivered_at"),
     createdAt: timestamp("created_at").defaultNow().notNull(),
   },
-  table => [uniqueIndex("summary_history_job_uq").on(table.summaryJobId)]
+  table => [
+    uniqueIndex("summary_history_job_uq").on(table.summaryJobId),
+    index("summary_history_user_created_idx").on(
+      table.discordUserId,
+      table.createdAt
+    ),
+    // Retention purge scans by age.
+    index("summary_history_created_idx").on(table.createdAt),
+  ]
 );
 
 /** Used for deduplication only; raw subject and body are never persisted. */
@@ -222,14 +259,20 @@ export const processedSourceItems = mysqlTable(
       .references(() => connectedAccounts.id, { onDelete: "cascade" }),
     externalId: varchar("external_id", { length: 255 }).notNull(),
     firstProcessedAt: timestamp("first_processed_at").defaultNow().notNull(),
-    latestSummaryJobId: int("latest_summary_job_id").references(() => summaryJobs.id, {
-      onDelete: "set null",
-    }),
+    latestSummaryJobId: int("latest_summary_job_id").references(
+      () => summaryJobs.id,
+      {
+        onDelete: "set null",
+      }
+    ),
   },
   table => [
     uniqueIndex("processed_source_items_account_external_uq").on(
       table.connectedAccountId,
       table.externalId
+    ),
+    index("processed_source_items_first_processed_idx").on(
+      table.firstProcessedAt
     ),
   ]
 );
@@ -248,7 +291,13 @@ export const auditEvents = mysqlTable(
     safeDetail: varchar("safe_detail", { length: 500 }),
     createdAt: timestamp("created_at").defaultNow().notNull(),
   },
-  table => [index("audit_events_user_created_idx").on(table.discordUserId, table.createdAt)]
+  table => [
+    index("audit_events_user_created_idx").on(
+      table.discordUserId,
+      table.createdAt
+    ),
+    index("audit_events_created_idx").on(table.createdAt),
+  ]
 );
 
 export type DiscordUser = typeof discordUsers.$inferSelect;

@@ -77,10 +77,7 @@
       "indexes": {
         "ai_credentials_user_provider_uq": {
           "name": "ai_credentials_user_provider_uq",
-          "columns": [
-            "discord_user_id",
-            "provider"
-          ],
+          "columns": ["discord_user_id", "provider"],
           "isUnique": true
         }
       },
@@ -89,12 +86,8 @@
           "name": "ai_credentials_discord_user_id_discord_users_id_fk",
           "tableFrom": "ai_credentials",
           "tableTo": "discord_users",
-          "columnsFrom": [
-            "discord_user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["discord_user_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -102,9 +95,7 @@
       "compositePrimaryKeys": {
         "ai_credentials_id": {
           "name": "ai_credentials_id",
-          "columns": [
-            "id"
-          ]
+          "columns": ["id"]
         }
       },
       "uniqueConstraints": {},
@@ -167,10 +158,7 @@
       "indexes": {
         "audit_events_user_created_idx": {
           "name": "audit_events_user_created_idx",
-          "columns": [
-            "discord_user_id",
-            "created_at"
-          ],
+          "columns": ["discord_user_id", "created_at"],
           "isUnique": false
         }
       },
@@ -179,12 +167,8 @@
           "name": "audit_events_discord_user_id_discord_users_id_fk",
           "tableFrom": "audit_events",
           "tableTo": "discord_users",
-          "columnsFrom": [
-            "discord_user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["discord_user_id"],
+          "columnsTo": ["id"],
           "onDelete": "set null",
           "onUpdate": "no action"
         }
@@ -192,9 +176,7 @@
       "compositePrimaryKeys": {
         "audit_events_id": {
           "name": "audit_events_id",
-          "columns": [
-            "id"
-          ]
+          "columns": ["id"]
         }
       },
       "uniqueConstraints": {},
@@ -309,19 +291,12 @@
       "indexes": {
         "connected_accounts_user_provider_email_uq": {
           "name": "connected_accounts_user_provider_email_uq",
-          "columns": [
-            "discord_user_id",
-            "provider",
-            "account_email"
-          ],
+          "columns": ["discord_user_id", "provider", "account_email"],
           "isUnique": true
         },
         "connected_accounts_user_status_idx": {
           "name": "connected_accounts_user_status_idx",
-          "columns": [
-            "discord_user_id",
-            "status"
-          ],
+          "columns": ["discord_user_id", "status"],
           "isUnique": false
         }
       },
@@ -330,12 +305,8 @@
           "name": "connected_accounts_discord_user_id_discord_users_id_fk",
           "tableFrom": "connected_accounts",
           "tableTo": "discord_users",
-          "columnsFrom": [
-            "discord_user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["discord_user_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -343,9 +314,7 @@
       "compositePrimaryKeys": {
         "connected_accounts_id": {
           "name": "connected_accounts_id",
-          "columns": [
-            "id"
-          ]
+          "columns": ["id"]
         }
       },
       "uniqueConstraints": {},
@@ -432,16 +401,12 @@
       "indexes": {
         "delivery_schedules_user_uq": {
           "name": "delivery_schedules_user_uq",
-          "columns": [
-            "discord_user_id"
-          ],
+          "columns": ["discord_user_id"],
           "isUnique": true
         },
         "delivery_schedules_task_uid_uq": {
           "name": "delivery_schedules_task_uid_uq",
-          "columns": [
-            "schedule_cron_task_uid"
-          ],
+          "columns": ["schedule_cron_task_uid"],
           "isUnique": true
         }
       },
@@ -450,12 +415,8 @@
           "name": "delivery_schedules_discord_user_id_discord_users_id_fk",
           "tableFrom": "delivery_schedules",
           "tableTo": "discord_users",
-          "columnsFrom": [
-            "discord_user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["discord_user_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -463,9 +424,7 @@
       "compositePrimaryKeys": {
         "delivery_schedules_id": {
           "name": "delivery_schedules_id",
-          "columns": [
-            "id"
-          ]
+          "columns": ["id"]
         }
       },
       "uniqueConstraints": {},
@@ -553,9 +512,7 @@
       "indexes": {
         "discord_users_discord_user_id_uq": {
           "name": "discord_users_discord_user_id_uq",
-          "columns": [
-            "discord_user_id"
-          ],
+          "columns": ["discord_user_id"],
           "isUnique": true
         }
       },
@@ -563,9 +520,7 @@
       "compositePrimaryKeys": {
         "discord_users_id": {
           "name": "discord_users_id",
-          "columns": [
-            "id"
-          ]
+          "columns": ["id"]
         }
       },
       "uniqueConstraints": {},
@@ -642,16 +597,12 @@
       "indexes": {
         "oauth_states_state_hash_uq": {
           "name": "oauth_states_state_hash_uq",
-          "columns": [
-            "state_hash"
-          ],
+          "columns": ["state_hash"],
           "isUnique": true
         },
         "oauth_states_expiry_idx": {
           "name": "oauth_states_expiry_idx",
-          "columns": [
-            "expires_at"
-          ],
+          "columns": ["expires_at"],
           "isUnique": false
         }
       },
@@ -660,12 +611,8 @@
           "name": "oauth_states_discord_user_id_discord_users_id_fk",
           "tableFrom": "oauth_states",
           "tableTo": "discord_users",
-          "columnsFrom": [
-            "discord_user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["discord_user_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -673,9 +620,7 @@
       "compositePrimaryKeys": {
         "oauth_states_id": {
           "name": "oauth_states_id",
-          "columns": [
-            "id"
-          ]
+          "columns": ["id"]
         }
       },
       "uniqueConstraints": {},
@@ -724,10 +669,7 @@
       "indexes": {
         "processed_source_items_account_external_uq": {
           "name": "processed_source_items_account_external_uq",
-          "columns": [
-            "connected_account_id",
-            "external_id"
-          ],
+          "columns": ["connected_account_id", "external_id"],
           "isUnique": true
         }
       },
@@ -736,12 +678,8 @@
           "name": "processed_source_items_connected_account_id_connected_accounts_id_fk",
           "tableFrom": "processed_source_items",
           "tableTo": "connected_accounts",
-          "columnsFrom": [
-            "connected_account_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["connected_account_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -749,12 +687,8 @@
           "name": "processed_source_items_latest_summary_job_id_summary_jobs_id_fk",
           "tableFrom": "processed_source_items",
           "tableTo": "summary_jobs",
-          "columnsFrom": [
-            "latest_summary_job_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["latest_summary_job_id"],
+          "columnsTo": ["id"],
           "onDelete": "set null",
           "onUpdate": "no action"
         }
@@ -762,9 +696,7 @@
       "compositePrimaryKeys": {
         "processed_source_items_id": {
           "name": "processed_source_items_id",
-          "columns": [
-            "id"
-          ]
+          "columns": ["id"]
         }
       },
       "uniqueConstraints": {},
@@ -856,9 +788,7 @@
       "indexes": {
         "summary_history_job_uq": {
           "name": "summary_history_job_uq",
-          "columns": [
-            "summary_job_id"
-          ],
+          "columns": ["summary_job_id"],
           "isUnique": true
         }
       },
@@ -867,12 +797,8 @@
           "name": "summary_history_summary_job_id_summary_jobs_id_fk",
           "tableFrom": "summary_history",
           "tableTo": "summary_jobs",
-          "columnsFrom": [
-            "summary_job_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["summary_job_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -880,12 +806,8 @@
           "name": "summary_history_discord_user_id_discord_users_id_fk",
           "tableFrom": "summary_history",
           "tableTo": "discord_users",
-          "columnsFrom": [
-            "discord_user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["discord_user_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -893,9 +815,7 @@
       "compositePrimaryKeys": {
         "summary_history_id": {
           "name": "summary_history_id",
-          "columns": [
-            "id"
-          ]
+          "columns": ["id"]
         }
       },
       "uniqueConstraints": {},
@@ -1004,17 +924,12 @@
       "indexes": {
         "summary_jobs_idempotency_key_uq": {
           "name": "summary_jobs_idempotency_key_uq",
-          "columns": [
-            "idempotency_key"
-          ],
+          "columns": ["idempotency_key"],
           "isUnique": true
         },
         "summary_jobs_schedule_status_idx": {
           "name": "summary_jobs_schedule_status_idx",
-          "columns": [
-            "schedule_id",
-            "status"
-          ],
+          "columns": ["schedule_id", "status"],
           "isUnique": false
         }
       },
@@ -1023,12 +938,8 @@
           "name": "summary_jobs_schedule_id_delivery_schedules_id_fk",
           "tableFrom": "summary_jobs",
           "tableTo": "delivery_schedules",
-          "columnsFrom": [
-            "schedule_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["schedule_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -1036,12 +947,8 @@
           "name": "summary_jobs_discord_user_id_discord_users_id_fk",
           "tableFrom": "summary_jobs",
           "tableTo": "discord_users",
-          "columnsFrom": [
-            "discord_user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["discord_user_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -1049,9 +956,7 @@
       "compositePrimaryKeys": {
         "summary_jobs_id": {
           "name": "summary_jobs_id",
-          "columns": [
-            "id"
-          ]
+          "columns": ["id"]
         }
       },
       "uniqueConstraints": {},
@@ -1134,17 +1039,13 @@
       "compositePrimaryKeys": {
         "users_id": {
           "name": "users_id",
-          "columns": [
-            "id"
-          ]
+          "columns": ["id"]
         }
       },
       "uniqueConstraints": {
         "users_openId_unique": {
           "name": "users_openId_unique",
-          "columns": [
-            "openId"
-          ]
+          "columns": ["openId"]
         }
       },
       "checkConstraint": {}
